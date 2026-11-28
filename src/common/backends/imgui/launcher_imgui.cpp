@@ -12676,6 +12676,32 @@ static void draw_mod_feature_diagnostics(
     }
 }
 
+// Cheat features (group "Cheats") get a CHEATS page of their own. -1: no
+// split (the catalog has no cheats); 0: the MODS page, cheats left out; 1: the
+// CHEATS page, cheats only. Set by the page being drawn.
+static int g_mod_page_split = -1;
+
+static bool mod_feature_is_cheat(const RecompLauncherCModFeature& feature) {
+    return std::strcmp(feature.group, "Cheats") == 0;
+}
+
+static bool mod_feature_on_this_page(const RecompLauncherCModFeature& feature) {
+    return g_mod_page_split < 0 || (g_mod_page_split == 1) == mod_feature_is_cheat(feature);
+}
+
+static bool mods_have_cheats(LauncherModel* m) {
+    const auto* mods = m ? m->mods : nullptr;
+    if (!mods || !mods->feature_count || !mods->feature_get) return false;
+    const int count = mods->feature_count(mods->ctx);
+    for (int index = 0; index < count; ++index) {
+        RecompLauncherCModFeature feature{};
+        if (mods->feature_get(mods->ctx, index, &feature) &&
+            launcher_mod_feature_listed(mods, &feature) && mod_feature_is_cheat(feature))
+            return true;
+    }
+    return false;
+}
+
 static bool disable_all_mod_features(LauncherModel* m) {
     const auto* mods = m ? m->mods : nullptr;
     if (!mods || !mods->feature_count || !mods->feature_get ||
@@ -12699,6 +12725,7 @@ static bool disable_all_mod_features(LauncherModel* m) {
     changed.reserve(features.size());
     for (size_t index = 0; index < features.size(); ++index) {
         const RecompLauncherCModFeature& feature = features[index];
+        if (!mod_feature_on_this_page(feature)) continue;   // the other page's
         /* A concealed feature keeps whatever its package and saved state
          * say; the player cannot see it, so a bulk action must not flip it. */
         if (launcher_mod_feature_concealed(mods, &feature) ||
@@ -12803,7 +12830,8 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
                   "%s %s", ui_text("Install"), archive_extension);
     std::snprintf(archive_pattern, sizeof(archive_pattern),
                   "*%s", archive_extension);
-    if (ImGui::Button(install_label)) {
+    const bool cheats_page = g_mod_page_split == 1;
+    if (!cheats_page && ImGui::Button(install_label)) {
         ui_pick_file(m, "Install Mod Package", {archive_pattern},
                      archive_description, [m, mods](const char* path) {
             if (!path) return;
@@ -12818,11 +12846,12 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
     }
     /* No "Enable all": in a title with many mods it turns on features that
      * need owner files or conflict with each other, all at once. */
-    ImGui::SameLine();
-    if (ImGui::Button(ui_text("Disable all")))
+    if (!cheats_page) ImGui::SameLine();
+    if (ImGui::Button(cheats_page ? ui_text("Turn all cheats off") : ui_text("Disable all")))
         disable_all_mod_features(m);
     if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", ui_text(ui_text("Disable every installed mod feature")));
+        ImGui::SetTooltip("%s", cheats_page ? ui_text("Turn every cheat off")
+                                            : ui_text(ui_text("Disable every installed mod feature")));
     ImGui::SameLine();
     ImGui::SetNextItemWidth(px(300));
     ImGui::InputTextWithHint("##mod_search", ui_text("Search features, groups, packages..."),
@@ -12849,7 +12878,8 @@ static void draw_mod_features(LauncherModel* m, const LauncherTheme& th) {
         ModFeatureListItem item{};
         item.index = index;
         if (!mods->feature_get(mods->ctx, index, &item.feature) ||
-            !launcher_mod_feature_listed(mods, &item.feature)) {
+            !launcher_mod_feature_listed(mods, &item.feature) ||
+            !mod_feature_on_this_page(item.feature)) {
             continue;
         }
         ++listed_count;
@@ -13226,6 +13256,7 @@ static void draw_quick_mods(LauncherModel* m,const LauncherTheme& th) {
 void draw_mods(LauncherModel* m, const LauncherTheme& th) {
     const auto* mods = m ? m->mods : nullptr;
     if (!m || (!mods && !m->rom_patch_supported)) return;
+    g_mod_page_split = mods_have_cheats(m) ? 0 : -1;
     if (m->rom_patch_supported) {
         draw_rom_patch(m, th);
         if (!mods) return;
@@ -13255,6 +13286,35 @@ void draw_mods(LauncherModel* m, const LauncherTheme& th) {
         draw_mod_packages(m, th);
     else
         draw_mod_features(m, th);
+}
+
+// The CHEATS page: the catalog's cheat features under a warning. Cheats write
+// the game's memory every frame and the game saves what it finds there, so a
+// save made with one on keeps its effect after the cheat is turned off.
+void draw_cheats(LauncherModel* m, const LauncherTheme& th) {
+    if (!m || !m->mods) return;
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, imcol(th.warn, 0.12f));
+    ImGui::PushStyleColor(ImGuiCol_Border, imcol(th.warn, 0.7f));
+    if (ImGui::BeginChild("##cheats_warning", ImVec2(0, 0),
+                          ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY)) {
+        if (g_font_bold) ImGui::PushFont(g_font_bold);
+        ImGui::TextColored(col(th.warn), "%s", ui_text("Cheats change your save for good"));
+        if (g_font_bold) ImGui::PopFont();
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextWrapped("%s", ui_text(
+            "A cheat rewrites the game's memory while it is on, and the game saves what it finds there. "
+            "Health and energy cheats raise every character's maximum HP and EP, and money cheats set your money, "
+            "so if you save with a cheat on, those values stay in that save even after you turn the cheat off. "
+            "Try cheats on a save you don't mind changing. Changes apply when you press PLAY. "
+            "Cheats that leave your save alone are planned."));
+        ImGui::PopTextWrapPos();
+    }
+    ImGui::EndChild();
+    ImGui::PopStyleColor(2);
+    ImGui::Spacing();
+    g_mod_page_split = 1;
+    draw_mod_features(m, th);
+    g_mod_page_split = -1;
 }
 
 // ---- panel registry: id -> {view, slot, available, draw} --------------------
@@ -15021,16 +15081,19 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
         const float right = ImGui::GetWindowContentRegionMax().x;
         const float y = hdr_top + px(6.0f);
         const bool main_page = m->view == LNG_VIEW_DASHBOARD || m->view == LNG_VIEW_SETTINGS ||
-                               m->view == LNG_VIEW_MODS || m->view == LNG_VIEW_ASSIST_TOOLS ||
+                               m->view == LNG_VIEW_MODS || m->view == LNG_VIEW_CHEATS ||
+                               m->view == LNG_VIEW_ASSIST_TOOLS ||
                                m->view == LNG_VIEW_CREDITS;
         if (main_page) {
             // Top-level pages as tabs (PLAY / SETTINGS / MODS ...) with an
             // accent underline that glides to the active page.
             struct Tab { LngView view; const char* label; bool enabled; };
-            Tab tabs[5]; int n = 0;
+            Tab tabs[6]; int n = 0;
             tabs[n++] = {LNG_VIEW_DASHBOARD, "PLAY", true};
             tabs[n++] = {LNG_VIEW_SETTINGS, "SETTINGS", true};
             if (m->mods) tabs[n++] = {LNG_VIEW_MODS, "MODS", launcher_model_can_open_mods(m) != 0};
+            if (m->mods && mods_have_cheats(m))
+                tabs[n++] = {LNG_VIEW_CHEATS, "CHEATS", launcher_model_can_open_mods(m) != 0};
             if (m->has_assist_tools) tabs[n++] = {LNG_VIEW_ASSIST_TOOLS, "ASSIST TOOLS", true};
             if (m->credits_text && m->credits_text[0]) tabs[n++] = {LNG_VIEW_CREDITS, "CREDITS", true};
             if (g_font_bold) ImGui::PushFont(g_font_bold);
@@ -15187,6 +15250,7 @@ void draw_ui(LauncherModel* m, const LauncherTheme& th, int logical_w, int logic
         case LNG_VIEW_NETPLAY_MODE:   draw_netplay_mode_page(m, th);   break;
         case LNG_VIEW_NETPLAY_SIGNIN: draw_netplay_signin_page(m, th); break;
         case LNG_VIEW_MODS:       draw_mods(m, th);                 break;
+        case LNG_VIEW_CHEATS:     draw_cheats(m, th);               break;
         case LNG_VIEW_ASSIST_TOOLS: draw_assist_tools(m, th);        break;
         case LNG_VIEW_CREDITS:      draw_credits(m, th);             break;
         case LNG_VIEW_LOBBY:        draw_lobby(m, th);               break;

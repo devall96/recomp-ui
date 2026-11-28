@@ -62,6 +62,10 @@ typedef enum {
     /* Keep last. launcher_model_set_view validates against this rather than
      * against the last real view, which is what silently swallowed the two
      * views above when they were first added. */
+    /* Cheat features (mod features in the "Cheats" group) on a page of their
+     * own, under a warning, when the catalog has any; MODS then lists the
+     * rest. Appended so the other views keep their numbers. */
+    LNG_VIEW_CHEATS,
     LNG_VIEW__COUNT,
 } LngView;
 
