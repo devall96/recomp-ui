@@ -2515,6 +2515,12 @@ typedef struct RecompLauncherCGameInfo {
      * front end opens this page on purpose (a multi-game picker's Settings
      * button). Appended for ABI stability; zero keeps the checkbox. */
     int hide_skip_launcher;
+    /* A button beside PLAY that closes this page without starting the game,
+     * labelled with this text (e.g. "BACK TO HYPERBOLIC"), for hosts whose own
+     * front end opened it and comes back when it closes. NULL: no button.
+     * Not shown when the page was opened from a running game (QUIT GAME is).
+     * Appended for ABI stability. */
+    const char* back_button_label;
 } RecompLauncherCGameInfo;
 #define RECOMP_LAUNCHER_HAS_NATIVE_SAVE_PATH_PROVIDER 1
 #define RECOMP_LAUNCHER_HAS_VSYNC_VRR 1

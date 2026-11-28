@@ -13724,6 +13724,16 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
         ImGui::SetCursorScreenPos(ImVec2(play_x - quit_w - px(12.0f), cta_y));
         if (ImGui::Button(ui_text("QUIT GAME"), ImVec2(quit_w, play_h)))
             m->action = LNG_ACTION_QUIT;
+    } else if (m->back_button_label && m->back_button_label[0]) {
+        /* Opened from the host's own front end (GameInfo.back_button_label):
+         * closing this page without playing returns there. */
+        if (g_font_bold) ImGui::PushFont(g_font_bold);
+        const float back_w = std::max(px(170.0f),
+            ImGui::CalcTextSize(ui_text(m->back_button_label)).x + px(40.0f));
+        ImGui::SetCursorScreenPos(ImVec2(play_x - back_w - px(12.0f), cta_y));
+        if (ImGui::Button(ui_text(m->back_button_label), ImVec2(back_w, play_h)))
+            m->action = LNG_ACTION_QUIT;
+        if (g_font_bold) ImGui::PopFont();
     } else if (m->netplay_supported &&
         (m->view == LNG_VIEW_DASHBOARD || m->view == LNG_VIEW_SETTINGS ||
          m->view == LNG_VIEW_CONTROLLER)) {
