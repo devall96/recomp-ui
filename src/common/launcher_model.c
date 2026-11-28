@@ -567,6 +567,7 @@ void launcher_model_init(LauncherModel* m,
         m->display_layout_labels = game->display_layout_labels;
         m->num_display_layouts = game->num_display_layouts;
         m->has_assist_tools     = game->has_assist_tools != 0;
+        m->hide_skip_launcher   = game->hide_skip_launcher != 0;
         m->assist_tools_note    = game->assist_tools_note;
         m->has_virtual_stylus   = game->has_virtual_stylus != 0;
         m->settings_bindings    = game->settings_bindings != 0;

@@ -13453,7 +13453,7 @@ void draw_footer(LauncherModel* m, const LauncherTheme& th, float footer_h) {
     const float cta_y  = band_y + (band_h - play_h) * 0.5f;
 
     const ImVec2 win = ImGui::GetWindowPos();
-    if (m->view == LNG_VIEW_DASHBOARD) {
+    if (m->view == LNG_VIEW_DASHBOARD && !m->hide_skip_launcher) {
         bool skip = m->s.skip_launcher != 0;
         ImGui::SetCursorScreenPos(ImVec2(origin.x, cta_y + (play_h - ImGui::GetFrameHeight()) * 0.5f));
         if (ImGui::Checkbox("##skip_launcher", &skip))

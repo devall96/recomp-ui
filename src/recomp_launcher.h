@@ -2511,6 +2511,10 @@ typedef struct RecompLauncherCGameInfo {
     const char* desktop_entry_icon_ico;
     const char* desktop_entry_icon_png;
     const char* desktop_entry_workdir;
+    /* Leaves "Skip launcher on boot" off the Play page, for hosts whose own
+     * front end opens this page on purpose (a multi-game picker's Settings
+     * button). Appended for ABI stability; zero keeps the checkbox. */
+    int hide_skip_launcher;
 } RecompLauncherCGameInfo;
 #define RECOMP_LAUNCHER_HAS_NATIVE_SAVE_PATH_PROVIDER 1
 #define RECOMP_LAUNCHER_HAS_VSYNC_VRR 1

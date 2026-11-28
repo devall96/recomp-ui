@@ -419,6 +419,7 @@ typedef struct {
     const char* const* display_layout_labels;
     int  num_display_layouts;
     bool has_assist_tools;
+    bool hide_skip_launcher;    // GameInfo.hide_skip_launcher
     const char* assist_tools_note;
     bool has_virtual_stylus;
     bool settings_bindings;
