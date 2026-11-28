@@ -2511,6 +2511,13 @@ typedef struct RecompLauncherCGameInfo {
     const char* desktop_entry_icon_ico;
     const char* desktop_entry_icon_png;
     const char* desktop_entry_workdir;
+
+    /* Optional wording for the CHEATS page's warning box (mod features in the
+     * "Cheats" group). Borrowed UTF-8; NULL => a game-neutral default. Say
+     * whether the game's cheats can stay in a save. Appended for ABI
+     * stability. */
+    const char* cheats_warning_title;
+    const char* cheats_warning_text;
 } RecompLauncherCGameInfo;
 #define RECOMP_LAUNCHER_HAS_NATIVE_SAVE_PATH_PROVIDER 1
 #define RECOMP_LAUNCHER_HAS_VSYNC_VRR 1

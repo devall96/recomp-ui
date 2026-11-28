@@ -204,6 +204,7 @@ static bool launcher_debug_step_impl(LauncherPlatform* p, LauncherModel* m) {
         else if (strcmp(v, "assist_tools") == 0) launcher_model_set_view(m, LNG_VIEW_ASSIST_TOOLS);
         else if (strcmp(v, "credits") == 0) launcher_model_set_view(m, LNG_VIEW_CREDITS);
         else if (strcmp(v, "mods") == 0) launcher_model_set_view(m, LNG_VIEW_MODS);
+        else if (strcmp(v, "cheats") == 0) launcher_model_set_view(m, LNG_VIEW_CHEATS);
         /* The LAN-vs-online fork. Reachable only by clicking NETPLAY on the
          * dashboard, which made it the one netplay page a screenshot script
          * could not open. */
