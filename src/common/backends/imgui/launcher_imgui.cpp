@@ -4127,13 +4127,49 @@ static const char* elide_left(const char* s, float max_w, char* out, size_t cap)
     return out;
 }
 
-static bool has_display_aspect_row(const LauncherModel* m) {
+static bool has_fixed_aspect_row(const LauncherModel* m) {
     return m && ((m->aspect_labels && m->num_aspect_labels > 0) ||
                  m->aspect_mask != 0);
 }
 
+/* A game whose only wider view is the adaptive one (it follows the window's
+ * shape) gets an On/Off row here. Without it the choice lived only in the
+ * in-game overlay's View mode, and players looking on this page found no
+ * widescreen setting at all. */
+static bool has_adaptive_only_row(const LauncherModel* m) {
+    return m && m->adaptive_view_supported && !has_fixed_aspect_row(m);
+}
+
+static bool has_display_aspect_row(const LauncherModel* m) {
+    return has_fixed_aspect_row(m) || has_adaptive_only_row(m);
+}
+
+static void draw_adaptive_view_row(LauncherModel* m, const LauncherTheme& th) {
+    const char* row = m->aspect_setting_label && m->aspect_setting_label[0]
+                          ? m->aspect_setting_label : "Widescreen";
+    const float cb = ImGui::GetFrameHeight();   // a checkbox is square
+    const float ctrl_w = cb + px(8) + ImGui::CalcTextSize("EXPERIMENTAL").x;
+    row_label_right(row, th, ctrl_w);
+    ImGui::PushID("adaptive_view");
+    bool on = m->s.adaptive_view != 0;
+    if (ImGui::Checkbox("##adaptive", &on)) launcher_model_toggle_adaptive_view(m);
+    bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
+    ImGui::SameLine(0, px(8));
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(col(th.warn), ui_text("EXPERIMENTAL"));
+    hovered = hovered || ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
+    if (hovered)
+        ImGui::SetTooltip("%s", ui_text(
+            m->aspect_setting_help && m->aspect_setting_help[0]
+                ? m->aspect_setting_help
+                : "Shows more of the world as the window gets wider. "
+                  "Off keeps the original picture."));
+    ImGui::PopID();
+}
+
 static void draw_aspect_row(LauncherModel* m, const LauncherTheme& th) {
-    if (!has_display_aspect_row(m)) return;
+    if (has_adaptive_only_row(m)) { draw_adaptive_view_row(m, th); return; }
+    if (!has_fixed_aspect_row(m)) return;
     /* Both the label and the values come from the HOST, and a button does
      * not elide, so the button is as wide as the widest value it cycles
      * through (settings_cycle_w).

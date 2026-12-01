@@ -62,6 +62,13 @@ typedef struct RuiPadSpec {
     // order, where the d-pad starts at index 4 — an offset, not a reordering:
     // that identity order is what n64_binds.c and the host both address by.
     int cardinal_first;
+    // A key written under [mapping] once the file holds the spec's current
+    // defaults (e.g. "stick_defaults"). Older builds wrote "none" for sources
+    // that had no default then, and "none" is an explicit clear, so a newly
+    // added default would never reach an existing file. A file without this
+    // key gets each empty source that now has a default filled in, once;
+    // clears made after that are kept. NULL disables it.
+    const char* defaults_marker;
 } RuiPadSpec;
 
 // Load `path` (or seed defaults). Forces a re-read even if already loaded.

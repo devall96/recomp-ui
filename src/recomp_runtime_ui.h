@@ -233,6 +233,10 @@ typedef struct RecompRuntimeUiStandardConfig {
     const RecompRuntimeUiItem *extra_items;
     size_t extra_item_count;
     int state_slot_count;            /* default: 10 */
+    /* The Display row's own name and help (default: View mode), e.g.
+     * "Widescreen" for a game whose only wider view is the adaptive one. */
+    const char *view_mode_row_label;
+    const char *view_mode_row_description;
 } RecompRuntimeUiStandardConfig;
 
 /*

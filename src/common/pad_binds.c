@@ -333,6 +333,8 @@ static void write_ini(PadStore* st, const char* path) {
         const char* v = st->global[b][0] ? st->global[b] : "none";
         fprintf(f, "%-*s = %s\n", kw, spec->key_names[b], v);
     }
+    if (spec->defaults_marker && spec->defaults_marker[0])
+        fprintf(f, "%-*s = 1\n", kw, spec->defaults_marker);
     fputc('\n', f);
 
     for (int i = 0; i < RUI_PAD_MAX_KNOWN; ++i) {
@@ -372,13 +374,52 @@ static int file_has_probe_key(const RuiPadSpec* spec, const char* path) {
     return hit;
 }
 
+/* Whether an existing file already carries spec->defaults_marker. */
+static int file_has_marker(const RuiPadSpec* spec, const char* path) {
+    FILE* f = fopen(path, "r");
+    if (!f) return 0;
+    const size_t n = strlen(spec->defaults_marker);
+    char line[256];
+    int hit = 0;
+    while (!hit && fgets(line, sizeof(line), f)) {
+        char* s = line;
+        while (*s && isspace((unsigned char)*s)) ++s;
+        if (!strncmp(s, spec->defaults_marker, n) &&
+            (s[n] == '=' || isspace((unsigned char)s[n])))
+            hit = 1;
+    }
+    fclose(f);
+    return hit;
+}
+
+/* Fill each empty source that has a default with that default. */
+static void fill_new_defaults(const RuiPadSpec* spec,
+                              char dest[][RUI_PAD_SRC_CAP]) {
+    for (int b = 0; b < spec_count(spec); ++b)
+        if (!dest[b][0] && spec->defaults[b] && spec->defaults[b][0])
+            copy_str(dest[b], RUI_PAD_SRC_CAP, spec->defaults[b]);
+}
+
 static PadStore* ensure_init(const RuiPadSpec* spec, const char* path) {
     PadStore* st = store_for(spec);
     if (!st) return NULL;
     if (st->init && path && st->path[0] && !strcmp(st->path, path)) return st;
     copy_str(st->path, sizeof(st->path), path ? path : "input.ini");
     load_ini(st, st->path);
-    int healed = heal_cardinals(spec, st->global);
+    int upgraded = 0;
+    if (spec->defaults_marker && spec->defaults_marker[0]) {
+        FILE* existing = fopen(st->path, "r");
+        if (existing) {
+            fclose(existing);
+            if (!file_has_marker(spec, st->path)) {
+                fill_new_defaults(spec, st->global);
+                for (int i = 0; i < RUI_PAD_MAX_KNOWN; ++i)
+                    if (st->maps[i].used) fill_new_defaults(spec, st->maps[i].src);
+                upgraded = 1;   /* rewritten below, now with the marker */
+            }
+        }
+    }
+    int healed = upgraded | heal_cardinals(spec, st->global);
     for (int i = 0; i < RUI_PAD_MAX_KNOWN; ++i) {
         if (st->maps[i].used)
             healed |= heal_cardinals(spec, st->maps[i].src);

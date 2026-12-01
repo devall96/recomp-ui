@@ -105,7 +105,11 @@ RecompRuntimeUi *recomp_runtime_ui_create_standard(
                  1, NULL, 0, NULL);
     if (has(f, RECOMP_RUNTIME_UI_STANDARD_VIEW_MODE))
         add_item(items, &count, RECOMP_RUNTIME_UI_KEY_VIEW_MODE, "Display",
-                 "View mode", "Native, fixed widescreen, or live window aspect.",
+                 standard->view_mode_row_label ? standard->view_mode_row_label
+                                               : "View mode",
+                 standard->view_mode_row_description
+                     ? standard->view_mode_row_description
+                     : "Native, fixed widescreen, or live window aspect.",
                  RECOMP_RUNTIME_UI_CHOICE, 0, 2, 1, view_choices, view_count,
                  view_values);
     if (has(f, RECOMP_RUNTIME_UI_STANDARD_WIDESCREEN_HUD))
