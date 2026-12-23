@@ -472,10 +472,12 @@ extern "C" void recomp_runtime_ui_render_imgui(RecompRuntimeUi *ui) {
                 if (!item) {
                     opened_folder = recomp_runtime_ui_enter_folder(ui, index) != 0;
                 } else {
-                    // Clicking just left of the value steps back; elsewhere forward.
+                    // Clicking the left arrow steps back; elsewhere forward.
                     const float mx = ImGui::GetIO().MousePos.x;
-                    const int dir = stepped && mx < rows_x1 - (rows_x1 - rows_x0) * 0.33f &&
-                                    mx > rows_x0 + (rows_x1 - rows_x0) * 0.5f ? -1 : 1;
+                    char shown[128] = {};
+                    value_text(ui, item, shown, sizeof shown);
+                    const float ax = rows_x1 - 62.0f * s - text_w(f.body, fs_body, shown);   // its middle, as drawn below
+                    const int dir = stepped && mx > ax - 22.0f * s && mx < ax + 14.0f * s ? -1 : 1;
                     recomp_runtime_ui_adjust_current(ui, dir, item->type != RECOMP_RUNTIME_UI_INT, 0);
                 }
             }
