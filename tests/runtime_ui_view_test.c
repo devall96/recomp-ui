@@ -152,9 +152,20 @@ int main(void) {
         press(ui, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
         assert(s.back_count == 1);
 
-        /* Back at the page root lists the sections. */
+        /* The other tab has its own row; the tabs wrap both ways. */
+        press(ui, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB);
+        assert(recomp_runtime_ui_view_row_count(ui) == 1 && selected(ui) == 0);
+        assert(recomp_runtime_ui_view_row(ui, 0, &row));
+        assert(row.item == &kItems[5] && !strcmp(row.label, "Other"));
+        press(ui, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB);
+        assert(recomp_runtime_ui_view_row_count(ui) == 5 && selected(ui) == 0);
+        press(ui, RECOMP_RUNTIME_UI_INPUT_PREV_TAB);
+        assert(recomp_runtime_ui_view_row_count(ui) == 1);
+
+        /* Back at a tab's root closes the menu. With no page open the view
+         * lists the tabs. */
         press(ui, RECOMP_RUNTIME_UI_INPUT_BACK);
-        assert(recomp_runtime_ui_is_open(ui));
+        assert(!recomp_runtime_ui_is_open(ui));
         assert(recomp_runtime_ui_view_row_count(ui) == 2);
         assert(recomp_runtime_ui_view_row(ui, 1, &row));
         assert(row.item == NULL && !strcmp(row.label, "Other") && !row.value[0]);
@@ -168,6 +179,9 @@ int main(void) {
         RecompRuntimeUi *ui = make(&s, RECOMP_RUNTIME_UI_NAVIGATION_SKIP_DISABLED);
         assert(ui && recomp_runtime_ui_open_section(ui, "Options"));
         assert(selected(ui) == 2);
+        press(ui, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB);
+        press(ui, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB);   /* and by the tabs */
+        assert(recomp_runtime_ui_view_row_count(ui) == 5 && selected(ui) == 2);
         recomp_runtime_ui_destroy(ui);
     }
     return 0;

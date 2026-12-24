@@ -842,6 +842,8 @@ if(BUILD_TESTING)
 
     add_executable(recomp-runtime-ui-imgui-test
         tests/runtime_ui_imgui_test.cpp
+        src/common/backends/imgui/runtime_ui_imgui.cpp
+        src/common/launcher_i18n.cpp
         src/common/recomp_runtime_ui.c
         src/common/recomp_runtime_settings.c
         src/third_party/imgui/imgui.cpp

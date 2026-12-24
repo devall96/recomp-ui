@@ -49,6 +49,17 @@ static void press(RecompRuntimeUi *ui, RecompRuntimeUiInput input) {
     assert(recomp_runtime_ui_handle_input(ui, input, 1, 0));
 }
 
+/* The open page: how many rows it has, which one is selected, a row's label. */
+static void expect_page(RecompRuntimeUi *ui, size_t rows, size_t selected,
+                        const char *label) {
+    RecompRuntimeUiRowView row;
+    assert(recomp_runtime_ui_is_open(ui));
+    assert(recomp_runtime_ui_view_row_count(ui) == rows);
+    assert(recomp_runtime_ui_view_selected_row(ui) == selected);
+    assert(recomp_runtime_ui_view_row(ui, selected, &row));
+    assert(!strcmp(row.label, label));
+}
+
 static int run_action(void *context, const RecompRuntimeUiItem *item) {
     TestState *state = (TestState *)context;
     if (!strcmp(item->key, "reset") || !strcmp(item->key, RECOMP_RUNTIME_UI_KEY_RESET))
@@ -117,8 +128,8 @@ int main(void) {
     assert(recomp_runtime_ui_handle_input(
         ui, RECOMP_RUNTIME_UI_INPUT_TOGGLE, 1, 0));
     assert(recomp_runtime_ui_is_open(ui) && state.visible);
-    assert(recomp_runtime_ui_handle_input(
-        ui, RECOMP_RUNTIME_UI_INPUT_ACCEPT, 1, 0));
+    /* The sections are tabs: the menu opens on the first tab's first row. */
+    expect_page(ui, 2, 0, "Enabled");
     assert(recomp_runtime_ui_handle_input(
         ui, RECOMP_RUNTIME_UI_INPUT_ACCEPT, 1, 0));
     assert(state.enabled == 1 && state.save_count == 1);
@@ -135,12 +146,19 @@ int main(void) {
     assert(frame[0] != before);
     assert(frame[112 * 256 + 128] != 0x7f7f7f7fU);
 
-    assert(recomp_runtime_ui_handle_input(
-        ui, RECOMP_RUNTIME_UI_INPUT_BACK, 1, 0));
-    assert(recomp_runtime_ui_handle_input(
-        ui, RECOMP_RUNTIME_UI_INPUT_DOWN, 1, 0));
-    assert(recomp_runtime_ui_handle_input(
-        ui, RECOMP_RUNTIME_UI_INPUT_ACCEPT, 1, 0));
+    /* The tab inputs move one tab and wrap; a held one moves only once. */
+    press(ui, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB);
+    expect_page(ui, 1, 0, "Reset");
+    recomp_runtime_ui_handle_input(ui, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB, 1, 1);
+    expect_page(ui, 1, 0, "Reset");
+    press(ui, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB);
+    expect_page(ui, 2, 0, "Enabled");
+    press(ui, RECOMP_RUNTIME_UI_INPUT_PREV_TAB);
+    expect_page(ui, 1, 0, "Reset");
+    /* Left and right belong to the row, not to the tabs. */
+    press(ui, RECOMP_RUNTIME_UI_INPUT_RIGHT);
+    expect_page(ui, 1, 0, "Reset");
+    assert(state.action_count == 0);
     assert(recomp_runtime_ui_handle_input(
         ui, RECOMP_RUNTIME_UI_INPUT_ACCEPT, 1, 0));
     /* Actions own any persistence they need; value persistence is not rerun. */
@@ -161,8 +179,6 @@ int main(void) {
     RecompRuntimeUi *standard_ui = recomp_runtime_ui_create_standard(&standard);
     assert(standard_ui != NULL);
     recomp_runtime_ui_open(standard_ui);
-    assert(recomp_runtime_ui_handle_input(
-        standard_ui, RECOMP_RUNTIME_UI_INPUT_ACCEPT, 1, 0));
     assert(recomp_runtime_ui_handle_input(
         standard_ui, RECOMP_RUNTIME_UI_INPUT_RIGHT, 1, 0));
     assert(state.level == RECOMP_RUNTIME_UI_VIEW_ADAPTIVE);
@@ -212,7 +228,6 @@ int main(void) {
         state.action_count = 0;
         recomp_runtime_ui_open(e);
         recomp_runtime_ui_handle_input(e, RECOMP_RUNTIME_UI_INPUT_ACCEPT, 1, 0);
-        recomp_runtime_ui_handle_input(e, RECOMP_RUNTIME_UI_INPUT_ACCEPT, 1, 0);
         assert(state.action_count == 1);                       /* Reset */
         recomp_runtime_ui_handle_input(e, RECOMP_RUNTIME_UI_INPUT_DOWN, 1, 0);
         recomp_runtime_ui_handle_input(e, RECOMP_RUNTIME_UI_INPUT_ACCEPT, 1, 0);
@@ -257,7 +272,7 @@ int main(void) {
         state.slot = 1;
         state.level = 0;
         recomp_runtime_ui_open(m);
-        press(m, RECOMP_RUNTIME_UI_INPUT_ACCEPT);                /* Display */
+        /* Display */
         press(m, RECOMP_RUNTIME_UI_INPUT_RIGHT);
         assert(state.dim == 70);
         press(m, RECOMP_RUNTIME_UI_INPUT_DOWN);
@@ -265,17 +280,13 @@ int main(void) {
         assert(state.opacity == 100);                            /* top */
         press(m, RECOMP_RUNTIME_UI_INPUT_LEFT);
         assert(state.opacity == 90);
-        press(m, RECOMP_RUNTIME_UI_INPUT_BACK);
-        press(m, RECOMP_RUNTIME_UI_INPUT_DOWN);
-        press(m, RECOMP_RUNTIME_UI_INPUT_ACCEPT);                /* System */
+        press(m, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB);              /* System */
         for (int i = 0; i < 4; ++i) press(m, RECOMP_RUNTIME_UI_INPUT_RIGHT);
         assert(state.slot == 3);
         press(m, RECOMP_RUNTIME_UI_INPUT_DOWN);
         press(m, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
         assert(state.pause == 0);
-        press(m, RECOMP_RUNTIME_UI_INPUT_BACK);
-        press(m, RECOMP_RUNTIME_UI_INPUT_DOWN);
-        press(m, RECOMP_RUNTIME_UI_INPUT_ACCEPT);                /* Extra */
+        press(m, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB);              /* Extra */
         press(m, RECOMP_RUNTIME_UI_INPUT_RIGHT);
         assert(state.level == 2);
         recomp_runtime_ui_destroy(m);
@@ -351,8 +362,9 @@ int main(void) {
         RecompRuntimeUi *n = recomp_runtime_ui_create(&nested);
         assert(n != NULL);
         recomp_runtime_ui_open(n);
-        press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* Mods: folders One, Two */
+        expect_page(n, 2, 0, "One");                /* Mods: folders One, Two */
         press(n, RECOMP_RUNTIME_UI_INPUT_RIGHT);    /* on a folder: no effect */
+        expect_page(n, 2, 0, "One");
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* One: A, Deep, D */
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* A */
         assert(nested_values['a' - 'a'] == 1);
@@ -370,30 +382,37 @@ int main(void) {
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* into Two */
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* C */
         assert(nested_values['c' - 'a'] == 1);
-        press(n, RECOMP_RUNTIME_UI_INPUT_BACK);     /* Mods */
-        press(n, RECOMP_RUNTIME_UI_INPUT_BACK);     /* top level */
-        press(n, RECOMP_RUNTIME_UI_INPUT_DOWN);
-        press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* Video, a flat section */
+        press(n, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB); /* Video, a flat section */
+        expect_page(n, 1, 0, "Flat");
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
         assert(nested_values['f' - 'a'] == 1);
         assert(nested_values['b' - 'a'] == 1 && nested_values['c' - 'a'] == 1);
-        press(n, RECOMP_RUNTIME_UI_INPUT_BACK);     /* section list, on Video */
-        press(n, RECOMP_RUNTIME_UI_INPUT_DOWN);     /* only Mods and Video exist, */
-        press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* so this wraps to Mods */
+        press(n, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB); /* only Mods and Video exist, */
+        expect_page(n, 2, 0, "One");                /* so this wraps to Mods, at its root */
         press(n, RECOMP_RUNTIME_UI_INPUT_UP);       /* rows One, Two: wraps to Two */
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* (no third, unnamed folder) */
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* C */
         assert(nested_values['c' - 'a'] == 0);
         assert(nested_values['x' - 'a'] == 0 && nested_values['y' - 'a'] == 0 &&
                nested_values['z' - 'a'] == 0);
-        press(n, RECOMP_RUNTIME_UI_INPUT_BACK);     /* Mods */
-        press(n, RECOMP_RUNTIME_UI_INPUT_BACK);     /* section list */
-        press(n, RECOMP_RUNTIME_UI_INPUT_BACK);     /* closes the menu */
+        press(n, RECOMP_RUNTIME_UI_INPUT_BACK);     /* Mods, on the Two row */
+        expect_page(n, 2, 1, "Two");
+        press(n, RECOMP_RUNTIME_UI_INPUT_BACK);     /* no folder left: closes the menu */
         assert(!recomp_runtime_ui_is_open(n));
-        /* Reopening returns to the section list (the selected section is
-         * remembered, as before), never into a sub-page left open. */
+        /* Reopening returns to the tab it was closed on, on its first row,
+         * never into a sub-page left open. */
+        press(n, RECOMP_RUNTIME_UI_INPUT_TOGGLE);
+        expect_page(n, 2, 0, "One");
+        press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* into One, and closed there */
+        press(n, RECOMP_RUNTIME_UI_INPUT_TOGGLE);
+        assert(!recomp_runtime_ui_is_open(n));
         recomp_runtime_ui_open(n);
-        press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* Mods (remembered): One, Two */
+        expect_page(n, 2, 0, "One");
+        press(n, RECOMP_RUNTIME_UI_INPUT_NEXT_TAB);
+        press(n, RECOMP_RUNTIME_UI_INPUT_BACK);     /* closed on Video */
+        recomp_runtime_ui_open(n);
+        expect_page(n, 1, 0, "Flat");
+        press(n, RECOMP_RUNTIME_UI_INPUT_PREV_TAB);
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* One */
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);   /* A, the first row */
         assert(nested_values['a' - 'a'] == 0);
@@ -422,7 +441,6 @@ int main(void) {
         recomp_runtime_ui_open(n);
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
         press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
-        press(n, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
         assert(nested_values['g' - 'a'] == 1 && nested_values['h' - 'a'] == 0);
         press(n, RECOMP_RUNTIME_UI_INPUT_BACK);
         press(n, RECOMP_RUNTIME_UI_INPUT_DOWN);
@@ -443,7 +461,6 @@ int main(void) {
         static uint32_t first[256 * 192], second[256 * 192];
         assert(t != NULL);
         recomp_runtime_ui_open(t);
-        press(t, RECOMP_RUNTIME_UI_INPUT_ACCEPT);
         text_reads = 0;
         display_text = "1x (target 4x)";
         recomp_runtime_ui_render_argb8888(t, first, 256, 192, 256 * 4);
